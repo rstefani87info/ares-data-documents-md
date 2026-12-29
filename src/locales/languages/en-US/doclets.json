@@ -1,0 +1,5 @@
+{
+  "index": {
+    "parseMarkdown": "Parses a Markdown string and returns an array of objects representing its elements."
+  }
+}
