@@ -1,5 +1,54 @@
 import { lexer } from 'marked';
 
+function getMappedType(token) {
+  if (token.type === 'heading') {
+    return token.depth === 1 ? 'title' : `title${token.depth}`;
+  }
+  if (token.type === 'list') {
+    return token.ordered ? 'ol' : 'ul';
+  }
+  if (token.type === 'list_item') {
+    return 'li';
+  }
+  if (token.type === 'strong') {
+    return 'bold';
+  }
+  if (token.type === 'em') {
+    return 'italic';
+  }
+  if (token.type === 'codespan') {
+    return 'code';
+  }
+  return token.type;
+}
+
+function extractContent(token) {
+  let content = token.text || token.raw || '';
+  const childrenSource = token.tokens || token.items;
+  
+  if (childrenSource && childrenSource.length > 0) {
+    const children = childrenSource.map(mapToken).filter(Boolean);
+    
+    if (children.length === 1 && children[0].type === 'text') {
+      content = children[0].content;
+    } else if (children.length > 0 && children.every(c => c.type === 'text')) {
+      content = children.map(c => c.content).join('');
+    } else {
+      content = children;
+    }
+  }
+  return content;
+}
+
+function applyAdditionalProps(result, token) {
+  if (token.type === 'link' || token.type === 'image') {
+    result.href = token.href;
+    if (token.title) {result.title = token.title;}
+  } else if (token.type === 'code') { 
+    result.language = token.lang || null;
+  }
+}
+
 /**
  * Mappa un token restituito da marked nel formato oggetto richiesto
  * @param {Object} token - Il token generato da marked
@@ -8,54 +57,12 @@ import { lexer } from 'marked';
 function mapToken(token) {
   if (token.type === 'space') {return null;}
 
-  let mappedType = token.type;
-  
-  if (token.type === 'heading') {
-    mappedType = token.depth === 1 ? 'title' : `title${token.depth}`;
-  } else if (token.type === 'list') {
-    mappedType = token.ordered ? 'ol' : 'ul';
-  } else if (token.type === 'list_item') {
-    mappedType = 'li';
-  } else if (token.type === 'strong') {
-    mappedType = 'bold';
-  } else if (token.type === 'em') {
-    mappedType = 'italic';
-  } else if (token.type === 'codespan') {
-    mappedType = 'code';
-  }
-
-  let content = token.text || token.raw || '';
-
-  const childrenSource = token.tokens || token.items;
-  if (childrenSource && childrenSource.length > 0) {
-    const children = childrenSource.map(mapToken).filter(Boolean);
-    
-    // Se c'è un solo figlio di tipo text, estrai direttamente il suo contenuto
-    if (children.length === 1 && children[0].type === 'text') {
-      content = children[0].content;
-    } 
-    // Se tutti i figli sono text, concatenali
-    else if (children.length > 0 && children.every(c => c.type === 'text')) {
-      content = children.map(c => c.content).join('');
-    } else {
-      content = children;
-    }
-  }
-
   const result = {
-    type: mappedType,
-    content: content
+    type: getMappedType(token),
+    content: extractContent(token)
   };
 
-  if (token.type === 'link') {
-    result.href = token.href;
-    if (token.title) {result.title = token.title;}
-  } else if (token.type === 'image') {
-    result.href = token.href;
-    if (token.title) {result.title = token.title;}
-  } else if (token.type === 'code') { 
-    result.language = token.lang || null;
-  }
+  applyAdditionalProps(result, token);
 
   return result;
 }
